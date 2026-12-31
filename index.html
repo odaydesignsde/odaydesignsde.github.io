@@ -140,6 +140,7 @@ footer b{color:var(--gold2)}
       <a class="link" href="https://instagram.com/odaydesignsde" target="_blank" rel="noopener"><span class="badge red">IG</span><span class="txt"><b>Instagram — @odaydesignsde</b><span>Reels, designs &amp; drops</span></span><span class="arrow">›</span></a>
       <a class="link" href="https://youtube.com/@OdayDesignsDE" target="_blank" rel="noopener"><span class="badge">YT</span><span class="txt"><b>YouTube — @OdayDesignsDE</b><span>Shorts, trailers &amp; edits</span></span><span class="arrow">›</span></a>
       <a class="link" href="https://facebook.com/profile.php?id=61597589327307" target="_blank" rel="noopener"><span class="badge red">FB</span><span class="txt"><b>Facebook — Oday Al Jajeh</b><span>Edits, anime, GOATs &amp; games</span></span><span class="arrow">›</span></a>
+      <a class="link" href="https://www.threads.net/@odaydesignsde" target="_blank" rel="noopener"><span class="badge">@</span><span class="txt"><b>Threads — @odaydesignsde</b><span>Posts, edits &amp; updates</span></span><span class="arrow">›</span></a>
       <a class="link" href="https://linktr.ee/OdayDesignsDE" target="_blank" rel="noopener"><span class="badge dark">LT</span><span class="txt"><b>Linktree — OdayDesignsDE</b><span>Classic link page</span></span><span class="arrow">›</span></a>
     </div>
   </section>
@@ -161,6 +162,84 @@ footer b{color:var(--gold2)}
       sections.forEach(function(s){
         s.hidden = !(f==='all' || s.getAttribute('data-cat')===f);
       });
+    });
+  });
+
+  // Open social links in the native app on phones, with a web fallback
+  // if the app is not installed or the deep link is blocked.
+  var ua=navigator.userAgent||'';
+  var isAndroid=/Android/i.test(ua);
+  var isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!isAndroid&&!isIOS)return; // Desktop: normal links in a new tab.
+
+  var PACKAGES={
+    youtube:'com.google.android.youtube',
+    instagram:'com.instagram.android',
+    tiktok:'com.zhiliaoapp.musically',
+    facebook:'com.facebook.katana',
+    threads:'com.instagram.barcelona'
+  };
+
+  function platformOf(host){
+    if(/(^|\.)youtube\.com$/.test(host)||host==='youtu.be')return'youtube';
+    if(/(^|\.)instagram\.com$/.test(host))return'instagram';
+    if(/(^|\.)tiktok\.com$/.test(host))return'tiktok';
+    if(/(^|\.)facebook\.com$/.test(host))return'facebook';
+    if(/(^|\.)threads\.(net|com)$/.test(host))return'threads';
+    return null;
+  }
+
+  function iosScheme(platform,url){
+    var user=(url.pathname.split('/').filter(Boolean)[0]||'').replace(/^@/,'');
+    switch(platform){
+      case'youtube':return'youtube://www.youtube.com'+url.pathname+url.search;
+      case'instagram':return user?'instagram://user?username='+encodeURIComponent(user):null;
+      case'tiktok':return user?'snssdk1233://user/profile/@'+encodeURIComponent(user):null;
+      case'facebook':
+        var id=url.searchParams.get('id');
+        return id?'fb://profile/'+encodeURIComponent(id):null;
+      case'threads':return user?'barcelona://user?username='+encodeURIComponent(user):null;
+    }
+    return null;
+  }
+
+  function androidIntent(platform,url,webUrl){
+    return'intent://'+url.host+url.pathname+url.search+
+      '#Intent;scheme=https;package='+PACKAGES[platform]+
+      ';S.browser_fallback_url='+encodeURIComponent(webUrl)+';end';
+  }
+
+  // Try the app link; if the page is still visible after a moment
+  // (app missing / blocked), fall back to the normal web address.
+  function openApp(appUrl,webUrl){
+    var settled=false;
+    function cleanup(){
+      document.removeEventListener('visibilitychange',onHide);
+      window.removeEventListener('pagehide',onHide);
+    }
+    function onHide(){
+      if(document.hidden){settled=true;clearTimeout(timer);cleanup();}
+    }
+    var timer=setTimeout(function(){
+      cleanup();
+      if(!settled&&!document.hidden)window.location.href=webUrl;
+    },1600);
+    document.addEventListener('visibilitychange',onHide);
+    window.addEventListener('pagehide',onHide);
+    window.location.href=appUrl;
+  }
+
+  document.querySelectorAll('a[href^="https://"]').forEach(function(link){
+    var url;
+    try{url=new URL(link.href);}catch(e){return;}
+    var platform=platformOf(url.hostname);
+    if(!platform)return;
+    link.addEventListener('click',function(e){
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+      var appUrl=isAndroid?androidIntent(platform,url,link.href):iosScheme(platform,url);
+      if(!appUrl)return; // No safe app link: keep the normal web link.
+      e.preventDefault();
+      openApp(appUrl,link.href);
     });
   });
 })();
